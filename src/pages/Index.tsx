@@ -1,27 +1,39 @@
+
 import React, { useState } from "react";
 import { ImageUploader } from "@/components/ui/ImageUploader";
 import { ScanningAnalysis } from "@/components/ui/ScanningAnalysis";
 import { ExpertReport } from "@/components/ui/ExpertReport";
 import { Scan, Shield, Sparkles } from "lucide-react";
+import { SkinAnalysisResult } from "@/lib/zhipu";
 
 type AnalysisStage = "upload" | "analyzing" | "report";
 
 const Index = () => {
   const [stage, setStage] = useState<AnalysisStage>("upload");
   const [uploadedImage, setUploadedImage] = useState<string | null>(null);
+  const [analysisResult, setAnalysisResult] = useState<SkinAnalysisResult | null>(null);
 
   const handleImageUpload = (file: File, preview: string) => {
     setUploadedImage(preview);
     setStage("analyzing");
+    setAnalysisResult(null);
   };
 
-  const handleAnalysisComplete = () => {
+  const handleAnalysisComplete = (result: SkinAnalysisResult) => {
+    setAnalysisResult(result);
     setStage("report");
+  };
+
+  const handleAnalysisError = () => {
+    setStage("upload");
+    setUploadedImage(null);
+    setAnalysisResult(null);
   };
 
   const handleReset = () => {
     setStage("upload");
     setUploadedImage(null);
+    setAnalysisResult(null);
   };
 
   return (
@@ -82,11 +94,16 @@ const Index = () => {
             <ScanningAnalysis
               imagePreview={uploadedImage}
               onComplete={handleAnalysisComplete}
+              onError={handleAnalysisError}
             />
           )}
 
-          {stage === "report" && uploadedImage && (
-            <ExpertReport imagePreview={uploadedImage} onReset={handleReset} />
+          {stage === "report" && uploadedImage && analysisResult && (
+            <ExpertReport 
+              imagePreview={uploadedImage} 
+              data={analysisResult}
+              onReset={handleReset} 
+            />
           )}
         </div>
 
@@ -101,21 +118,20 @@ const Index = () => {
               },
               {
                 icon: <Shield className="w-6 h-6" />,
-                title: "隐私保护",
-                desc: "图片仅用于分析后删除",
+                title: "专业评估",
+                desc: "基于医学标准的健康报告",
               },
               {
                 icon: <Sparkles className="w-6 h-6" />,
-                title: "专业建议",
-                desc: "个性化护理方案推荐",
+                title: "个性化建议",
+                desc: "量身定制的护肤方案",
               },
             ].map((feature, i) => (
               <div
                 key={i}
-                className="card-medical p-6 text-center fade-in"
-                style={{ animationDelay: `${i * 0.1}s` }}
+                className="p-6 rounded-2xl bg-card border border-border shadow-sm hover:shadow-md transition-shadow text-center"
               >
-                <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center mx-auto mb-4 text-primary">
+                <div className="w-12 h-12 mx-auto rounded-xl bg-primary/10 flex items-center justify-center text-primary mb-4">
                   {feature.icon}
                 </div>
                 <h3 className="font-semibold text-foreground mb-2">
@@ -127,15 +143,6 @@ const Index = () => {
           </div>
         )}
       </main>
-
-      {/* Footer */}
-      <footer className="border-t border-border mt-auto">
-        <div className="container mx-auto px-4 py-6 text-center">
-          <p className="text-xs text-muted-foreground">
-            © 2024 AI 皮肤检测专家 · 仅供参考，不能替代专业医疗诊断
-          </p>
-        </div>
-      </footer>
     </div>
   );
 };

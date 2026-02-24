@@ -1,76 +1,91 @@
+
 import React, { useEffect, useState } from "react";
-import { Loader2, Cpu, Eye, FileText } from "lucide-react";
+import { Loader2, Cpu, Eye, FileText, AlertCircle } from "lucide-react";
+import { analyzeSkinImage, SkinAnalysisResult } from "@/lib/zhipu";
+import { useToast } from "@/hooks/use-toast";
 
 interface ScanningAnalysisProps {
   imagePreview: string;
-  onComplete: () => void;
+  onComplete: (result: SkinAnalysisResult) => void;
+  onError: () => void;
 }
 
 const analysisSteps = [
-  { icon: Eye, text: "正在识别皮肤特征...", duration: 1500 },
-  { icon: Cpu, text: "正在调用视觉理解模型...", duration: 2000 },
-  { icon: FileText, text: "正在生成专业分析报告...", duration: 1500 },
+  { icon: Eye, text: "正在识别皮肤特征..." },
+  { icon: Cpu, text: "正在调用视觉理解模型..." },
+  { icon: FileText, text: "正在生成专业分析报告..." },
 ];
 
 export const ScanningAnalysis: React.FC<ScanningAnalysisProps> = ({
   imagePreview,
   onComplete,
+  onError,
 }) => {
   const [currentStep, setCurrentStep] = useState(0);
   const [progress, setProgress] = useState(0);
-  const [preliminaryData, setPreliminaryData] = useState({
-    skinType: 0,
-    inflammation: 0,
-    hydration: 0,
-  });
+  const { toast } = useToast();
 
   useEffect(() => {
-    let stepIndex = 0;
-    let totalTime = 0;
+    let isMounted = true;
 
-    const runSteps = () => {
-      if (stepIndex < analysisSteps.length) {
-        setCurrentStep(stepIndex);
-        const step = analysisSteps[stepIndex];
+    const startAnalysis = async () => {
+      try {
+        // Step 1: Image Pre-processing (Simulated)
+        setCurrentStep(0);
+        await new Promise(resolve => setTimeout(resolve, 1000));
         
-        setTimeout(() => {
-          stepIndex++;
-          runSteps();
-        }, step.duration);
+        // Step 2: AI Analysis
+        if (!isMounted) return;
+        setCurrentStep(1);
         
-        totalTime += step.duration;
-      } else {
-        onComplete();
+        console.log("Starting AI analysis...");
+        const result = await analyzeSkinImage(imagePreview);
+        console.log("AI Result:", result);
+
+        if (!result.isSkin) {
+          toast({
+            variant: "destructive",
+            title: "无法识别皮肤",
+            description: result.reason || "请上传清晰的人类皮肤特写照片",
+          });
+          onError();
+          return;
+        }
+
+        // Step 3: Report Generation (Simulated delay for UX)
+        if (!isMounted) return;
+        setCurrentStep(2);
+        await new Promise(resolve => setTimeout(resolve, 1000));
+
+        if (isMounted) {
+          onComplete(result);
+        }
+      } catch (error) {
+        console.error("Analysis failed:", error);
+        toast({
+          variant: "destructive",
+          title: "分析失败",
+          description: "服务暂时不可用，请稍后重试",
+        });
+        onError();
       }
     };
 
-    runSteps();
+    startAnalysis();
 
-    // Animate progress bar
+    // Fake progress animation
     const progressInterval = setInterval(() => {
       setProgress((prev) => {
-        if (prev >= 100) {
-          clearInterval(progressInterval);
-          return 100;
-        }
-        return prev + 2;
+        if (prev >= 90) return 90; // Hold at 90% until complete
+        return prev + 1; // Slow progress
       });
-    }, 100);
-
-    // Animate preliminary data
-    const dataInterval = setInterval(() => {
-      setPreliminaryData({
-        skinType: Math.min(85, Math.random() * 100),
-        inflammation: Math.min(35, Math.random() * 50),
-        hydration: Math.min(70, Math.random() * 100),
-      });
-    }, 500);
+    }, 200);
 
     return () => {
+      isMounted = false;
       clearInterval(progressInterval);
-      clearInterval(dataInterval);
     };
-  }, [onComplete]);
+  }, [imagePreview, onComplete, onError, toast]);
 
   const CurrentIcon = analysisSteps[currentStep]?.icon || Loader2;
 
@@ -85,7 +100,7 @@ export const ScanningAnalysis: React.FC<ScanningAnalysisProps> = ({
           />
         </div>
         <p className="text-sm text-muted-foreground text-center mt-2">
-          分析进度 {Math.round(progress)}%
+          {analysisSteps[currentStep]?.text || "正在处理..."} {Math.round(progress)}%
         </p>
       </div>
 
@@ -98,106 +113,60 @@ export const ScanningAnalysis: React.FC<ScanningAnalysisProps> = ({
             className="w-full aspect-square object-cover"
           />
           
-          {/* Scan Line Overlay */}
-          <div className="absolute inset-0 overflow-hidden pointer-events-none">
-            <div className="scan-line absolute inset-x-0 h-24" />
-          </div>
-
-          {/* Corner Markers */}
-          <div className="absolute top-4 left-4 w-8 h-8 border-t-2 border-l-2 border-primary rounded-tl-lg" />
-          <div className="absolute top-4 right-4 w-8 h-8 border-t-2 border-r-2 border-primary rounded-tr-lg" />
-          <div className="absolute bottom-4 left-4 w-8 h-8 border-b-2 border-l-2 border-primary rounded-bl-lg" />
-          <div className="absolute bottom-4 right-4 w-8 h-8 border-b-2 border-r-2 border-primary rounded-br-lg" />
-        </div>
-
-        {/* Analysis Status Card */}
-        <div className="card-medical p-6 flex flex-col">
-          {/* Current Step */}
-          <div className="flex items-center gap-3 mb-6 p-4 bg-primary/5 rounded-xl">
-            <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
-              <CurrentIcon className="w-5 h-5 text-primary animate-pulse" />
-            </div>
-            <div>
-              <p className="text-sm text-muted-foreground">当前状态</p>
-              <p className="font-medium text-foreground">
-                {analysisSteps[currentStep]?.text || "分析完成"}
-              </p>
-            </div>
-          </div>
-
-          {/* Preliminary Results */}
-          <div className="flex-1">
-            <h4 className="text-sm font-medium text-muted-foreground mb-4">
-              初步检测结果
-            </h4>
-            
-            <div className="space-y-4">
-              <PreliminaryMetric
-                label="肤质健康度"
-                value={preliminaryData.skinType}
-                color="primary"
-              />
-              <PreliminaryMetric
-                label="炎症程度"
-                value={preliminaryData.inflammation}
-                color="warning"
-                inverted
-              />
-              <PreliminaryMetric
-                label="水润度"
-                value={preliminaryData.hydration}
-                color="accent"
-              />
-            </div>
-          </div>
-
-          {/* Status Dots */}
-          <div className="flex justify-center gap-2 mt-6">
-            {analysisSteps.map((_, i) => (
-              <div
-                key={i}
-                className={`w-2 h-2 rounded-full transition-all duration-300 ${
-                  i <= currentStep ? "bg-primary" : "bg-muted"
-                }`}
-              />
+          <div className="absolute inset-0 scan-line" />
+          <div className="absolute inset-0 bg-primary/10 mix-blend-overlay" />
+          
+          {/* Overlay Grid */}
+          <div className="absolute inset-0 grid grid-cols-4 grid-rows-4 opacity-30">
+            {Array.from({ length: 16 }).map((_, i) => (
+              <div key={i} className="border border-primary/20" />
             ))}
           </div>
         </div>
-      </div>
-    </div>
-  );
-};
 
-interface PreliminaryMetricProps {
-  label: string;
-  value: number;
-  color: "primary" | "warning" | "accent";
-  inverted?: boolean;
-}
+        {/* Analysis Steps */}
+        <div className="flex flex-col justify-center space-y-8">
+          {analysisSteps.map((step, index) => {
+            const Icon = step.icon;
+            const isActive = index === currentStep;
+            const isCompleted = index < currentStep;
 
-const PreliminaryMetric: React.FC<PreliminaryMetricProps> = ({
-  label,
-  value,
-  color,
-  inverted,
-}) => {
-  const colorClasses = {
-    primary: "bg-primary",
-    warning: "bg-warning",
-    accent: "bg-accent-foreground",
-  };
-
-  return (
-    <div>
-      <div className="flex justify-between text-sm mb-1.5">
-        <span className="text-muted-foreground">{label}</span>
-        <span className="font-medium">{Math.round(value)}%</span>
-      </div>
-      <div className="h-2 bg-muted rounded-full overflow-hidden">
-        <div
-          className={`h-full rounded-full transition-all duration-500 ${colorClasses[color]}`}
-          style={{ width: `${value}%`, opacity: inverted ? 0.7 : 1 }}
-        />
+            return (
+              <div
+                key={index}
+                className={`flex items-center gap-4 transition-all duration-500 ${
+                  isActive || isCompleted ? "opacity-100" : "opacity-40"
+                }`}
+              >
+                <div
+                  className={`w-12 h-12 rounded-full flex items-center justify-center transition-all duration-500 ${
+                    isActive
+                      ? "bg-primary text-primary-foreground scale-110 shadow-lg shadow-primary/30"
+                      : isCompleted
+                      ? "bg-success/20 text-success"
+                      : "bg-muted text-muted-foreground"
+                  }`}
+                >
+                  <Icon className="w-6 h-6" />
+                </div>
+                <div>
+                  <p
+                    className={`font-medium transition-colors ${
+                      isActive ? "text-primary" : "text-foreground"
+                    }`}
+                  >
+                    {step.text}
+                  </p>
+                  {isActive && (
+                    <p className="text-xs text-muted-foreground mt-1 animate-pulse">
+                      正在处理中...
+                    </p>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
       </div>
     </div>
   );
