@@ -1,6 +1,7 @@
 
-import { SignJWT } from 'jose';
+import { SignJWT } from "jose";
 
+const IS_DEV = import.meta.env.DEV;
 const API_KEY = import.meta.env.VITE_ZHIPU_API_KEY;
 
 export interface SkinAnalysisResult {
@@ -36,12 +37,7 @@ const generateToken = async (apiKey: string): Promise<string> => {
 };
 
 export const analyzeSkinImage = async (base64Image: string): Promise<SkinAnalysisResult> => {
-  if (!API_KEY) {
-    throw new Error("API Key is missing");
-  }
-
-  // Generate JWT Token
-  const token = await generateToken(API_KEY);
+  const token = IS_DEV && API_KEY ? await generateToken(API_KEY) : null;
 
   const prompt = `
   你是一位拥有20年临床经验的资深皮肤科专家。请仔细检查这张皮肤特写照片，并提供一份专业、温和且易于理解的诊断报告。
@@ -93,7 +89,7 @@ export const analyzeSkinImage = async (base64Image: string): Promise<SkinAnalysi
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "Authorization": `Bearer ${token}`,
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
       body: JSON.stringify({
         model: "glm-4v", // Switch to stable version
